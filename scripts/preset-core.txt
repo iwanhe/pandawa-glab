@@ -1,0 +1,22 @@
+# Skill yang dipasang pada preset "core" (bawaan installer).
+# Satu nama folder skill per baris. Preset "full" memasang semua folder di skills/.
+pandawa-glab
+gitlab-cli-skills
+glab-auth
+glab-config
+glab-repo
+glab-mr
+glab-ci
+glab-job
+glab-runner
+glab-issue
+glab-label
+glab-milestone
+glab-release
+glab-variable
+glab-api
+glab-todo
+gitlab-ci-skill
+mr-review
+gitlab-babysit-mr
+gitlab-pipeline-watch

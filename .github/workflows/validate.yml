@@ -1,0 +1,101 @@
+name: validate
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 1 * * 1"   # Senin 08:17 WIB: cek ulang salinan upstream
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repo:
+    name: Struktur, tes, dan integritas upstream
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pasang PyYAML
+        run: pip install pyyaml
+
+      - name: Validasi skill, tautan, preset, overlay
+        run: python3 scripts/validate.py
+
+      - name: Uji perilaku pipeline contoh
+        run: python3 tests/test_ci_template.py
+
+      - name: ShellCheck script repo
+        run: shellcheck scripts/install.sh scripts/sync-upstream.sh
+
+      - name: glci lint dan render pipeline contoh
+        env:
+          GLCI_URL: https://gitlab.com/api/v4/projects/80906769/packages/generic/glci/v0.8.0/glci-linux-amd64
+        run: |
+          curl -sSfL -o /usr/local/bin/glci "$GLCI_URL"
+          chmod +x /usr/local/bin/glci
+          f=skills/pandawa-glab/assets/gitlab-ci-pandawa.yml
+          glci lint -f "$f"
+          glci show -f "$f" --context branch=uat  | tee /tmp/uat.txt
+          glci show -f "$f" --context branch=main | tee /tmp/main.txt
+          glci show -f "$f" --context merge_request --mr-source feat/TASK-1/x --mr-target dev | tee /tmp/mr.txt
+          grep -q deploy_uat /tmp/uat.txt
+          grep -q deploy_prod /tmp/main.txt
+          grep -q check_branch_flow /tmp/mr.txt
+          ! grep -q deploy_ /tmp/mr.txt
+
+      - name: Salinan skill identik dengan upstream yang dikunci
+        run: |
+          bash scripts/sync-upstream.sh
+          git status --porcelain
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+
+      - name: Uji install.sh
+        run: |
+          mkdir -p /tmp/proj
+          bash scripts/install.sh --target /tmp/proj
+          test "$(find /tmp/proj/.claude/skills -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 20
+          bash scripts/install.sh --target /tmp/proj --preset full
+          test "$(find /tmp/proj/.claude/skills -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 58
+          test -f /tmp/proj/.claude/skills/SECURITY.md
+
+  install-windows:
+    name: Uji install.ps1 di Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preset core
+        shell: pwsh
+        run: |
+          $proj = Join-Path $env:RUNNER_TEMP 'proj'
+          New-Item -ItemType Directory -Force -Path $proj | Out-Null
+          .\scripts\install.ps1 -Target $proj
+          $n = (Get-ChildItem (Join-Path $proj '.claude\skills') -Directory).Count
+          if ($n -ne 20) { throw "core: diharapkan 20 skill, didapat $n" }
+          if (-not (Test-Path (Join-Path $proj '.claude\skills\pandawa-glab\SKILL.md'))) { throw 'pandawa-glab tidak terpasang' }
+          if (-not (Test-Path (Join-Path $proj '.claude\skills\SECURITY.md'))) { throw 'SECURITY.md tidak tersalin' }
+
+      - name: Preset full dan dry-run
+        shell: pwsh
+        run: |
+          $proj = Join-Path $env:RUNNER_TEMP 'proj'
+          .\scripts\install.ps1 -Target $proj -Preset full
+          $n = (Get-ChildItem (Join-Path $proj '.claude\skills') -Directory).Count
+          if ($n -ne 58) { throw "full: diharapkan 58 skill, didapat $n" }
+          .\scripts\install.ps1 -Target $proj -DryRun
+
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $proj = Join-Path $env:RUNNER_TEMP 'proj51'
+          New-Item -ItemType Directory -Force -Path $proj | Out-Null
+          .\scripts\install.ps1 -Target $proj
+          $n = (Get-ChildItem (Join-Path $proj '.claude\skills') -Directory).Count
+          if ($n -ne 20) { throw "PS 5.1: diharapkan 20 skill, didapat $n" }

@@ -1,0 +1,32 @@
+# <NAMA PROYEK> — panduan untuk Claude Code
+
+## GitLab
+
+- Host: `<host-gitlab-kcsi>` (self-managed) — login dengan `glab auth login --hostname <host-gitlab-kcsi>`
+- Proyek: `<grup>/<subgrup>/<proyek>` — selalu pakai `-R <grup>/<subgrup>/<proyek>` jika perintah dijalankan di luar folder repo ini
+- Untuk semua pekerjaan GitLab, mulai dari skill `pandawa-glab`
+
+## Branch dan alur
+
+- Branch lingkungan: `dev` (DEV), `uat` (UAT), `main` (PROD). Tidak pernah push langsung ke ketiganya.
+- Kerja di `feat/{TASK_ID}/{deskripsi}` dari `dev`; MR dari branch yang sama ke `dev` → `uat` → `main`.
+- Hotfix di `hotfix/{TASK_ID}/{deskripsi}` dari `main`; MR ke `main`, lalu `uat` dan `dev`.
+- Squash merge. Judul MR dan commit diawali ID task: `TASK-123: ...`.
+- Format ID task proyek ini: `<contoh: SIPP-123>`
+
+## Aturan aksi
+
+- Boleh langsung: perintah baca (`glab mr list/view/diff`, `glab ci status/view/trace`, `glab issue list/view`).
+- Tampilkan draf dan minta persetujuan: membuat/mengubah MR atau issue, komentar, push ke branch fitur, retry job non-deploy.
+- Konfirmasi eksplisit per aksi: approve, merge (ingat: `glab mr merge` menyalakan auto-merge secara default), menjalankan job deploy, membuat release, mengubah CI/CD variable.
+- Tidak dilakukan: hapus branch lingkungan/tag/repo, ubah protected branch, force-push ke `dev`/`uat`/`main`, menampilkan nilai secret.
+
+## Struktur repo
+
+- `patches/{YYYY-MM-DD}_{seq}_{TASK_ID}/install.sql` — patch deployment
+- `<folder export database>` — hasil `adt export_db`
+- `<folder export APEX>` — hasil `adt export_apex` (aplikasi `<ID aplikasi>`)
+
+## Standar kode
+
+Ikuti skill `oracle-dev-standards`, `apex-qa-pandawa`, dan `deployment-pandawa` jika terpasang.
